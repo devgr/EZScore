@@ -1,3 +1,3 @@
-Place,Name,Boat,Number,Elapsed Seconds,Target Seconds,Off Target By
-1,Jack,J-22,234,830.0,631.3,198.7
-2,Bob,J-24,123,827.0,622.2,204.8
+Place,Name,Boat,Number,Elapsed Seconds,Target Seconds,Off Target By,Rated At PHRF,Sailed At PHRF
+1,Jack,J-22,234,830.0,631.3,198.7,218.890,483.757
+2,Bob,J-24,123,827.0,622.2,204.8,206.685,479.757

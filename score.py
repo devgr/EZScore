@@ -94,19 +94,24 @@ class Config:
 
 
 class ToDResult:
-    def __init__(self, finish: Finish, allowed_seconds: int):
+    def __init__(self, finish: Finish, allowed_seconds: float, rated_at_phrf: float, sailed_at_phrf: float):
         self.finish = finish
         self.allowed_seconds = allowed_seconds
         self.difference = finish.elapsed_seconds - allowed_seconds
+        self.rated_at_phrf = rated_at_phrf
+        self.sailed_at_phrf = sailed_at_phrf
+        
 
 
 class ToTResult:
-    def __init__(self, finish: Finish, base_distance: float, sailed_distance: float, allowed_seconds: int):
+    def __init__(self, finish: Finish, base_distance: float, sailed_distance: float, allowed_seconds: float, rated_at_phrf: float, sailed_at_phrf: float):
         self.finish = finish
         self.allowed_seconds = allowed_seconds
         self.difference = finish.elapsed_seconds - allowed_seconds
         self.base_distance = base_distance
         self.sailed_distance = sailed_distance
+        self.rated_at_phrf = rated_at_phrf
+        self.sailed_at_phrf = sailed_at_phrf
 
 
 def log_quit(message: str):
@@ -231,6 +236,7 @@ def parse_polar(lines: [str]):
 
 def load_polars(finishes: [{}]) -> {}:
     boats = set([finish.boat for finish in finishes])
+    boats.add("CONTROL")
     polars = {}
 
     for boat in boats:
@@ -274,6 +280,7 @@ def get_time_for_course(polar: Polar, course: [Leg]):
 
 def time_on_distance(finishes: [Finish], course: [Leg], polars: {}, distance: float) -> [ToDResult]:
     results: [ToDResult] = []
+    control_seconds = get_time_for_course(polars["CONTROL"], course) * distance
     for finish in finishes:
         polar: Polar = polars[finish.boat]
 
@@ -281,7 +288,10 @@ def time_on_distance(finishes: [Finish], course: [Leg], polars: {}, distance: fl
 
         allowed_seconds *= distance
 
-        results.append(ToDResult(finish, allowed_seconds))
+        rated_at_phrf = (allowed_seconds - control_seconds) / distance
+        sailed_at_phrf = (finish.elapsed_seconds - control_seconds) / distance
+
+        results.append(ToDResult(finish, allowed_seconds, rated_at_phrf, sailed_at_phrf))
 
     return sorted(results, key=lambda r: r.difference)
 
@@ -308,7 +318,7 @@ def time_on_time(finishes: [Finish], course: [Leg], polars: {}) -> [ToTResult]:
     tods = time_on_distance(finishes, course, polars, shortest_distance)
 
     for tod in tods:
-        results.append(ToTResult(tod.finish, shortest_distance, boat_distance_mapping[tod.finish.get_key()], tod.allowed_seconds))
+        results.append(ToTResult(tod.finish, shortest_distance, boat_distance_mapping[tod.finish.get_key()], tod.allowed_seconds, tod.rated_at_phrf, tod.sailed_at_phrf))
 
     return results
 
@@ -329,23 +339,25 @@ def format_distance(num: float) -> str:
 
 def output_tod(dir, results: [ToDResult]):
     lines = []
-    lines.append(["Place", "Name", "Boat", "Number", "Elapsed Seconds", "Target Seconds", "Off Target By"])
+    lines.append(["Place", "Name", "Boat", "Number", "Elapsed Seconds", "Target Seconds", "Off Target By", "Rated At PHRF", "Sailed At PHRF"])
     for i in range(len(results)):
         result = results[i]
         lines.append([str(i + 1), result.finish.name, result.finish.boat, result.finish.number,
-            format_seconds(result.finish.elapsed_seconds), format_seconds(result.allowed_seconds), format_seconds(result.difference)])
+            format_seconds(result.finish.elapsed_seconds), format_seconds(result.allowed_seconds), format_seconds(result.difference),
+            format_distance(result.rated_at_phrf), format_distance(result.sailed_at_phrf)])
 
     write_csv(dir, 'results.csv', lines)
 
 
 def output_tot(dir, results: [ToTResult]):
     lines = []
-    lines.append(["Place", "Name", "Boat", "Number", "Elapsed Seconds", "Target Seconds", "Off Target By", "Scored Distance", ""])
+    lines.append(["Place", "Name", "Boat", "Number", "Elapsed Seconds", "Target Seconds", "Off Target By", "Scored Distance", "Sailed Distance", "Rated At PHRF", "Sailed At PHRF"])
     for i in range(len(results)):
         result = results[i]
         lines.append([str(i + 1), result.finish.name, result.finish.boat, result.finish.number,
             format_seconds(result.finish.elapsed_seconds), format_seconds(result.allowed_seconds), format_seconds(result.difference),
-            format_distance(result.base_distance), format_distance(result.sailed_distance)])
+            format_distance(result.base_distance), format_distance(result.sailed_distance),
+            format_distance(result.rated_at_phrf), format_distance(result.sailed_at_phrf)])
 
     write_csv(dir, 'results.csv', lines)
 
